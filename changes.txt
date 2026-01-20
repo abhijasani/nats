@@ -1,7 +1,7 @@
 # ===============================
 # Benchmark Configuration
 # ===============================
-$Count = 500000
+$Count = 100000
 $Iterations = 10
 $ProducerUrl = "http://localhost:5001/api/publish-batch?count=$Count"
 $ConsumerStatsUrl = "http://localhost:5002/api/stats"

@@ -1,14 +1,14 @@
 # ===============================
 # Benchmark Configuration
 # ===============================
-$Count = 500000
+$Count = 5s00000
 $Iterations = 10
 $ProducerUrl = "http://localhost:5001/api/publish-batch?count=$Count"
 $ConsumerStatsUrl = "http://localhost:5002/api/stats"
 $ConsumerClearUrl = "http://localhost:5002/api/messages"
 
 # Docker container name or ID for NATS server (change this manually if needed)
-$NatsContainerId = "98250e306d55e916bd02efa438ff593131c56aff7f25ac6c5098dce659b6c5e4"
+$NatsContainerId = "0f6b6aaa07a58ea6d44271de2a49fea2dcb5baf6ee7549488963db39fadd26fb"
 
 # Arrays to store metrics
 $durations = @()
