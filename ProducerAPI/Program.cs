@@ -67,35 +67,72 @@ app.MapPost("/api/publish", async (MessageRequest request, NatsConnection nats) 
     }
 });
 
-// Publish batch messages for load testing - fire and forget for max throughput
+// Publish batch messages for load testing - 5 messages per second
 app.MapPost("/api/publish-batch", async (int count, NatsConnection nats) =>
 {
     try
     {
-        for (int i = 0; i < count; i++)
+        const int messagesPerSecond = 5;
+        int totalSent = 0;
+
+        while (totalSent < count)
         {
-            // Generate ~1KB content with meaningful text
-            var baseText = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. ";
-            var padding = string.Concat(Enumerable.Repeat(baseText, 2)); // ~1KB of text
-            var message = new Message
+            // Start timer for this batch
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+            
+            // Calculate how many messages to send in this batch (max 5, or remaining)
+            int batchSize = Math.Min(messagesPerSecond, count - totalSent);
+
+            Console.WriteLine($"Sending batch of {batchSize} messages (total sent so far: {totalSent})");
+
+            for (int i = 0; i < batchSize; i++)
             {
-                Id = Guid.NewGuid().ToString(),
-                Content = $"Batch message {i + 1} - {padding}",
-                // Content = $"Batch message {i + 1}",
-                Timestamp = DateTime.UtcNow
-            };
+                // Generate ~4 MB content
+                const int bytesPerMB = 1024 * 1024;
+                int targetBytes = 8 * bytesPerMB;
 
-            var payload = JsonSerializer.SerializeToUtf8Bytes(message);
+                var padding = new string('X', targetBytes - 200); // Reserve ~200 bytes for JSON overhead
+                var message = new Message
+                {
+                    Id = Guid.NewGuid().ToString(),
+                    Content = $"Batch message {totalSent + i + 1} - {padding}",
+                    Timestamp = DateTime.UtcNow
+                };
 
-            // Fire and forget - don't await for max throughput
-            _ = nats.PublishAsync("orders.created", payload);
+                var payload = JsonSerializer.SerializeToUtf8Bytes(message);
+
+                // Log the message size being sent
+                Console.WriteLine($"Sending message {totalSent + i + 1} with size: {payload.Length / (double)bytesPerMB:F2} MB ({payload.Length} bytes)");
+
+                // Await publish to ensure message is sent
+                await nats.PublishAsync("orders.created", payload);
+            }
+
+            totalSent += batchSize;
+
+            // Wait for the remainder of 1 second (if there are more messages to send)
+            if (totalSent < count)
+            {
+                var elapsed = stopwatch.ElapsedMilliseconds;
+                var remainingDelay = 1000 - (int)elapsed;
+                
+                if (remainingDelay > 0)
+                {
+                    Console.WriteLine($"Waiting {remainingDelay}ms to complete 1 second... ({count - totalSent} messages remaining)");
+                    await Task.Delay(remainingDelay);
+                }
+                else
+                {
+                    Console.WriteLine($"Batch took {elapsed}ms (longer than 1 second), continuing immediately... ({count - totalSent} messages remaining)");
+                }
+            }
         }
 
         return Results.Ok(new
         {
             Success = true,
             Count = count,
-            Message = $"{count} messages queued successfully"
+            Message = $"{count} messages sent successfully at {messagesPerSecond} messages per second"
         });
     }
     catch (Exception ex)

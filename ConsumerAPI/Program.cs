@@ -28,7 +28,12 @@ builder.Services.AddSingleton(sp =>
         natsUrl = "nats://localhost:4222";
     }
     Console.WriteLine($"Connecting to NATS at: {natsUrl}");
-    var opts = NatsOpts.Default with { Url = natsUrl };
+    // Increase buffer sizes for handling large 8MB messages
+    var opts = NatsOpts.Default with
+    {
+        Url = natsUrl,
+        SubPendingChannelCapacity = 10000, // Increase pending message buffer
+    };
     return new NatsConnection(opts);
 });
 
